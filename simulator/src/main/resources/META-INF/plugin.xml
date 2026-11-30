@@ -1,0 +1,44 @@
+<idea-plugin>
+  <id>ee.schimke.composeai.simulator</id>
+  <name>Compose Preview Simulator</name>
+  <vendor>Yuri Schimke</vendor>
+
+  <description><![CDATA[
+    <p>Runs Compose Preview Simulator phone and Wear devices from the IDE, backed by the
+    <code>compose-preview</code> CLI.</p>
+    <p>In Android Studio (or IntelliJ IDEA with the Android plugin) the simulators appear in Device
+    Manager and the Run target dropdown and launch on demand. <b>Tools → Compose Preview
+    Simulator</b> starts and stops them in any IDE.</p>
+  ]]></description>
+
+  <depends>com.intellij.modules.platform</depends>
+  <depends optional="true" config-file="compose-preview-simulator-android.xml">org.jetbrains.android</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationService
+        serviceImplementation="ee.schimke.composeai.simulator.intellij.SimulatorManagerService" />
+    <notificationGroup id="Compose Preview Simulator" displayType="BALLOON" />
+    <applicationConfigurable
+        parentId="tools"
+        id="compose.preview.simulator"
+        displayName="Compose Preview Simulator"
+        instance="ee.schimke.composeai.simulator.intellij.SimulatorConfigurable" />
+  </extensions>
+  <actions>
+    <group id="ComposePreviewSimulator.Tools" text="Compose Preview Simulator" popup="true">
+      <add-to-group group-id="ToolsMenu" anchor="last" />
+      <action id="ComposePreview.StartPhoneSimulator"
+          class="ee.schimke.composeai.simulator.intellij.StartPhoneSimulatorAction"
+          text="Start Compose Preview Simulator (Phone)"
+          description="Start compose-preview android-simulator --adb so it appears in ADB and Android Studio" />
+      <action id="ComposePreview.StartWearSimulator"
+          class="ee.schimke.composeai.simulator.intellij.StartWearSimulatorAction"
+          text="Start Compose Preview Simulator (Wear)"
+          description="Start compose-preview android-simulator --adb --form-factor wear" />
+      <action id="ComposePreview.StopSimulators"
+          class="ee.schimke.composeai.simulator.intellij.StopSimulatorsAction"
+          text="Stop Compose Preview Simulators"
+          description="Stop any running Compose Preview Simulator ADB processes started by this IDE" />
+    </group>
+  </actions>
+</idea-plugin>

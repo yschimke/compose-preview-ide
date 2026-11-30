@@ -10,8 +10,6 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
-import ee.schimke.composeai.uibuilder.intellij.UiBuilderSettings
-import ee.schimke.composeai.uibuilder.intellij.notifyUiBuilder
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -49,7 +47,7 @@ internal constructor(
     this(
       { profile ->
         SimulatorDeviceEvents.buildLaunchCommand(
-          UiBuilderSettings.resolveComposePreviewCli(),
+          SimulatorSettings.resolveComposePreviewCli(),
           profile,
         )
       },
@@ -206,7 +204,7 @@ internal abstract class StartSimulatorAction(private val profile: SimulatorProfi
           try {
             val info = SimulatorManagerService.getInstance().start(profile, project?.basePath)
             if (project != null) {
-              notifyUiBuilder(
+              notifySimulator(
                 project,
                 "${profile.displayName} is ready on ${info.serial} (adb:${info.adbPort}). " +
                   "Select it in Android Studio's Device Manager / Run dropdown.",
@@ -214,7 +212,7 @@ internal abstract class StartSimulatorAction(private val profile: SimulatorProfi
             }
           } catch (e: Exception) {
             if (project != null) {
-              notifyUiBuilder(
+              notifySimulator(
                 project,
                 "Could not start ${profile.displayName}: ${e.message}",
                 NotificationType.ERROR,
@@ -245,7 +243,7 @@ internal class StopSimulatorsAction : AnAction() {
         override fun run(indicator: ProgressIndicator) {
           SimulatorManagerService.getInstance().stopAll()
           if (project != null) {
-            notifyUiBuilder(project, "Stopped running Compose Preview Simulators.")
+            notifySimulator(project, "Stopped running Compose Preview Simulators.")
           }
         }
       }

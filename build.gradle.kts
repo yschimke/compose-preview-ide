@@ -96,10 +96,6 @@ dependencies {
     bundledModule("intellij.libraries.skiko")
     bundledPlugin("com.intellij.modules.json")
     bundledModule("intellij.json.structureView")
-    // Compile-only against the matching Marketplace Android plugin so the optional
-    // `compose-preview-simulator-android.xml` descriptor can register a DeviceProvisionerPlugin in
-    // Android Studio while keeping the plugin loadable in IntelliJ IDEA without the Android plugin.
-    compatiblePlugin("org.jetbrains.android")
     testFramework(TestFrameworkType.Starter, configurationName = "integrationTestImplementation")
   }
 }
@@ -108,7 +104,7 @@ intellijPlatform {
   pluginConfiguration {
     // Display name only; the plugin ID stays `ee.schimke.composeai.ui-builder-poc` so existing
     // installations and the Marketplace listing keep updating in place.
-    name = "Compose Preview Tools"
+    name = "Compose UI Builder"
     version = project.version.toString()
     ideaVersion {
       sinceBuild = "262.10968.63"
@@ -133,9 +129,10 @@ intellijPlatform {
 }
 
 // Release CI uploads the exact ZIP it already verified and smoke-tested instead of a rebuild.
-providers.gradleProperty("marketplaceArchive").orNull?.let { archive ->
+// `marketplaceDir` holds every release ZIP; each plugin project publishes the one it names.
+providers.gradleProperty("marketplaceDir").orNull?.let { dir ->
   tasks.named<PublishPluginTask>("publishPlugin") {
-    archiveFiles.setFrom(archive)
+    archiveFiles.setFrom(file(dir).resolve("compose-ui-builder-intellij-plugin-$version.zip"))
     // The plugin also wires an explicit build/sign dependency; drop it with the default archive.
     setDependsOn(emptyList<Any>())
   }
@@ -148,7 +145,7 @@ tasks.named<Zip>("buildPlugin") {
 
 intellijPlatformTesting.testIdeUi.register("installedPluginSmoke") {
   task {
-    dependsOn(tasks.named("buildPlugin"))
+    dependsOn(tasks.named("buildPlugin"), ":simulator:buildPlugin")
     testClassesDirs = integrationTestSourceSet.output.classesDirs
     classpath = integrationTestSourceSet.runtimeClasspath
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
@@ -156,6 +153,15 @@ intellijPlatformTesting.testIdeUi.register("installedPluginSmoke") {
     systemProperty(
       "path.to.build.plugin",
       tasks.named<Zip>("buildPlugin").flatMap { it.archiveFile }.get().asFile.absolutePath,
+    )
+    // Installed beside the UI Builder so both release ZIPs load together in each supported IDE.
+    systemProperty(
+      "path.to.simulator.plugin",
+      rootDir
+        .resolve(
+          "simulator/build/distributions/compose-preview-simulator-intellij-plugin-$version.zip",
+        )
+        .absolutePath,
     )
     systemProperty(
       "ui.builder.smoke.project",

@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
 import org.kodein.di.DI
 import org.kodein.di.bindSingleton
 
-/** Launches the packaged ZIP in the two IDE products the release claims to support. */
+/** Launches the packaged ZIPs in the two IDE products the release claims to support. */
 class InstalledPluginSmokeTest {
   init {
     di = DI {
@@ -78,6 +78,8 @@ class InstalledPluginSmokeTest {
     name: String,
   ) {
     val plugin = Path.of(requireNotNull(System.getProperty("path.to.build.plugin"))).absolute()
+    val simulatorPlugin =
+      Path.of(requireNotNull(System.getProperty("path.to.simulator.plugin"))).absolute()
     val project = Path.of(requireNotNull(System.getProperty("ui.builder.smoke.project"))).absolute()
     var testCase = TestCase(ide, LocalProjectInfo(project))
     buildNumber?.let { testCase = testCase.withBuildNumber(it) }
@@ -86,7 +88,10 @@ class InstalledPluginSmokeTest {
         testCase = testCase,
       )
       .apply {
+        // Both release ZIPs load together, as users install them. The simulator registers its
+        // Android Studio device provisioner at startup, so a broken descriptor fails here.
         PluginConfigurator(this).installPluginFromPath(plugin)
+        PluginConfigurator(this).installPluginFromPath(simulatorPlugin)
         // Use a bundled theme explicitly: the 262 default Islands theme can temporarily lose
         // its editor scheme during startup plugin reloads on a fresh profile.
         paths.configDir

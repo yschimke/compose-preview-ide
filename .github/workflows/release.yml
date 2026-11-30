@@ -68,10 +68,14 @@ jobs:
           PYTHON
       - run: ./gradlew --no-daemon check ktfmtCheck buildPlugin
       - run: python3 scripts/check-distribution.py
+      # One flat directory of every plugin ZIP for the release and Marketplace uploads.
+      - run: |
+          mkdir -p dist
+          cp build/distributions/*.zip simulator/build/distributions/*.zip dist/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-plugin
-          path: build/distributions/*.zip
+          path: dist/*.zip
           if-no-files-found: error
   upload:
     needs: [build, smoke]
@@ -83,7 +87,7 @@ jobs:
         with:
           name: release-plugin
           path: dist
-      - name: Attach verified plugin
+      - name: Attach verified plugins
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -133,13 +137,14 @@ jobs:
         with:
           name: release-plugin
           path: dist
-      - name: Publish verified plugin
+      - name: Publish verified plugins
         if: steps.token.outputs.present
         env:
           JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          archives=(dist/*.zip)
-          test "${#archives[@]}" -eq 1
-          test "${archives[0]}" = "dist/compose-ui-builder-intellij-plugin-${RELEASE_TAG#v}.zip"
-          ./gradlew --no-daemon publishPlugin -PmarketplaceArchive="$PWD/${archives[0]}"
+          export PLUGIN_VERSION="${RELEASE_TAG#v}"
+          test -f "dist/compose-ui-builder-intellij-plugin-$PLUGIN_VERSION.zip"
+          test -f "dist/compose-preview-simulator-intellij-plugin-$PLUGIN_VERSION.zip"
+          # Each plugin project publishes its own ZIP from this directory.
+          ./gradlew --no-daemon publishPlugin -PmarketplaceDir="$PWD/dist"
