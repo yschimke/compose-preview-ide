@@ -44,14 +44,12 @@ internal constructor(
 ) : Disposable, SimulatorController {
   @Suppress("unused")
   constructor() :
-    this(
-      { profile ->
-        SimulatorDeviceEvents.buildLaunchCommand(
-          SimulatorSettings.resolveComposePreviewCli(),
-          profile,
-        )
-      },
-    )
+    this({ profile ->
+      SimulatorDeviceEvents.buildLaunchCommand(
+        SimulatorSettings.resolveComposePreviewCli(),
+        profile,
+      )
+    })
 
   private val logger = Logger.getInstance(SimulatorManagerService::class.java)
   private val disposed = AtomicBoolean(false)
