@@ -132,7 +132,9 @@ intellijPlatform {
 // `marketplaceDir` holds every release ZIP; each plugin project publishes the one it names.
 providers.gradleProperty("marketplaceDir").orNull?.let { dir ->
   tasks.named<PublishPluginTask>("publishPlugin") {
-    archiveFiles.setFrom(file(dir).resolve("compose-ui-builder-intellij-plugin-$version.zip"))
+    archiveFiles.setFrom(
+      file(dir).resolve("compose-ui-builder-intellij-plugin-${project.version}.zip"),
+    )
     // The plugin also wires an explicit build/sign dependency; drop it with the default archive.
     setDependsOn(emptyList<Any>())
   }
@@ -159,7 +161,7 @@ intellijPlatformTesting.testIdeUi.register("installedPluginSmoke") {
       "path.to.simulator.plugin",
       rootDir
         .resolve(
-          "simulator/build/distributions/compose-preview-simulator-intellij-plugin-$version.zip",
+          "simulator/build/distributions/compose-preview-simulator-intellij-plugin-${project.version}.zip",
         )
         .absolutePath,
     )
