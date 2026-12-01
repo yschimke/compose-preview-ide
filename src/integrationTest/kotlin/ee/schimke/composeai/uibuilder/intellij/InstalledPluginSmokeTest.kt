@@ -19,6 +19,7 @@ import com.intellij.tools.ide.starter.product.idea.ultimate.IdeaUltimate
 import java.nio.file.Path
 import kotlin.io.path.absolute
 import kotlin.io.path.createDirectories
+import kotlin.io.path.isRegularFile
 import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.minutes
 import org.junit.jupiter.api.Test
@@ -80,6 +81,10 @@ class InstalledPluginSmokeTest {
     val plugin = Path.of(requireNotNull(System.getProperty("path.to.build.plugin"))).absolute()
     val simulatorPlugin =
       Path.of(requireNotNull(System.getProperty("path.to.simulator.plugin"))).absolute()
+    // Starter skips a missing archive silently, which would leave a plugin untested.
+    for (archive in listOf(plugin, simulatorPlugin)) {
+      check(archive.isRegularFile()) { "Missing plugin archive $archive" }
+    }
     val project = Path.of(requireNotNull(System.getProperty("ui.builder.smoke.project"))).absolute()
     var testCase = TestCase(ide, LocalProjectInfo(project))
     buildNumber?.let { testCase = testCase.withBuildNumber(it) }

@@ -62,7 +62,7 @@ tasks.named<Zip>("buildPlugin") {
 providers.gradleProperty("marketplaceDir").orNull?.let { dir ->
   tasks.named<PublishPluginTask>("publishPlugin") {
     archiveFiles.setFrom(
-      file(dir).resolve("compose-preview-simulator-intellij-plugin-$version.zip"),
+      file(dir).resolve("compose-preview-simulator-intellij-plugin-${project.version}.zip"),
     )
     setDependsOn(emptyList<Any>())
   }
