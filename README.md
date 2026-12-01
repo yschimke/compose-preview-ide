@@ -5,6 +5,15 @@ IntelliJ Platform integration for Compose Preview and Compose UI Builder, extrac
 [`a1754a5`](https://github.com/yschimke/compose-ui-builder/commit/a1754a5d35520d481f23023d2a2959c019309766).
 Source history before extraction is available in that repository under `ui-builder-intellij-plugin/`.
 
+The repository builds two independently installable plugins:
+
+| Plugin | ID | Gradle project | Release ZIP |
+| --- | --- | --- | --- |
+| **Compose UI Builder** | `ee.schimke.composeai.ui-builder-poc` | root | `compose-ui-builder-intellij-plugin-<version>.zip` |
+| **Compose Preview Simulator** | `ee.schimke.composeai.simulator` | `:simulator` | `compose-preview-simulator-intellij-plugin-<version>.zip` |
+
+The simulator has no Compose, Jewel or UI Builder dependency. Both share one release version.
+
 ## Build and test
 
 Install JDKs 17 and 21 (and 25 for the installed IDE smoke tests), then:
@@ -12,7 +21,7 @@ Install JDKs 17 and 21 (and 25 for the installed IDE smoke tests), then:
 ```bash
 ./scripts/checkout-ui-builder.sh
 ./gradlew check buildPlugin
-./gradlew runIde
+./gradlew :runIde  # :simulator:runIde for the simulator
 # Linux: the packaged ZIP installed in both supported IDEs
 xvfb-run --auto-servernum ./gradlew installedPluginSmoke
 ```
@@ -35,15 +44,31 @@ checkout script and all tests, and include the pin update in a PR.
 
 ## Releases
 
-Release Please opens a version/changelog PR on main. Merging it builds and smoke-tests the ZIP,
-then uploads it to the new GitHub release. `workflow_dispatch` can retry an existing release tag.
-No JetBrains Marketplace credentials are needed; distribution remains **Install Plugin from Disk**.
+Release Please opens a version/changelog PR on main. Merging it builds and smoke-tests both ZIPs,
+then uploads them to the new GitHub release and publishes those same verified ZIPs to JetBrains
+Marketplace (`./gradlew publishPlugin -PmarketplaceDir=<dir>`, so nothing is rebuilt).
+`workflow_dispatch` can retry an existing release tag; untick **marketplace** when that version
+is already on Marketplace, which rejects duplicate uploads.
+
+### JetBrains Marketplace setup
+
+1. Upload the first version of **each** plugin by hand at <https://plugins.jetbrains.com/plugin/add>;
+   the API can only publish updates to a plugin that already exists. JetBrains moderates new plugins.
+2. Create a permanent token under **My Tokens** in the Marketplace profile.
+3. In repository settings, create the `jetbrains-marketplace` environment (optionally with
+   required reviewers) and add the token as its `JETBRAINS_MARKETPLACE_TOKEN` secret.
+
+Without the token the Marketplace job logs a notice and skips, and GitHub releases still work.
+Uploads go to the `default` (stable) channel; set `JETBRAINS_MARKETPLACE_CHANNEL` to use another.
+Marketplace signs accepted uploads itself, so no author signing key is configured.
 The first independent release is **1.0.0**, starting a new version sequence for this repository.
 Later minor releases are independent of UI Builder versions. This resets the version below the
 previous bundled 3.x releases: replace those installations manually using **Install Plugin from
 Disk** (uninstall the old plugin first if the IDE rejects the lower version).
-The plugin ID `ee.schimke.composeai.ui-builder-poc` and ZIP name
-`compose-ui-builder-intellij-plugin-<version>.zip` remain stable.
+The UI Builder plugin ID `ee.schimke.composeai.ui-builder-poc` and ZIP name
+`compose-ui-builder-intellij-plugin-<version>.zip` remain stable. Releases up to 1.2.0 bundled the
+simulator in that plugin; install **Compose Preview Simulator** separately to keep it. Its CLI path
+setting carries over.
 
 Actions must be allowed to create pull requests in repository settings. An optional
 `RELEASE_PLEASE_TOKEN` is supported; with the default token the workflow explicitly dispatches
@@ -63,7 +88,7 @@ Selecting a Material 3 or Wear M3 editor tab selects its matching Preview tab as
 Run a sandbox IDE with:
 
 ```bash
-./gradlew runIde
+./gradlew :runIde  # :simulator:runIde for the simulator
 ```
 
 Open **View → Tool Windows → Compose UI Builder** in the sandbox, then use **Open Material 3
@@ -110,15 +135,16 @@ filter the ZIP out of the plugin chooser. Installed-plugin CI tests both support
 
 ## Compose Preview Simulator (Android Studio Device Manager & Run target)
 
-When the Android plugin (`org.jetbrains.android`) is installed — as in Android Studio and IntelliJ
-IDEA with Android support — the plugin registers an optional `DeviceProvisionerPlugin` exposing
+A separate plugin, released alongside the UI Builder. When the Android plugin
+(`org.jetbrains.android`) is installed — as in Android Studio and IntelliJ IDEA with Android
+support — it registers an optional `DeviceProvisionerPlugin` exposing
 **Compose Preview Simulator (Phone)** and **Compose Preview Simulator (Wear)** in Device Manager
 and the Run ▶ deployment dropdown before any simulator process is running. Activating or running
 against either device lazily launches `compose-preview android-simulator --adb --control stdio`
 (plus `--form-factor wear` for Wear), hands off the resulting `emulator-<port>` ADB + gRPC device
 to Studio's embedded *Running Devices*, and stops the child process on deactivation or IDE exit.
 
-**Tools → Compose UI Builder** also offers **Start Compose Preview Simulator (Phone)**,
+**Tools → Compose Preview Simulator** also offers **Start Compose Preview Simulator (Phone)**,
 **Start Compose Preview Simulator (Wear)**, and **Stop Compose Preview Simulators** for IDEs
-without the Android plugin. Configure a custom CLI path under **Settings → Tools → Compose UI
-Builder** (defaults to `COMPOSE_PREVIEW_CLI` or `compose-preview` on `PATH`).
+without the Android plugin. Configure a custom CLI path under **Settings → Tools → Compose Preview
+Simulator** (defaults to `COMPOSE_PREVIEW_CLI` or `compose-preview` on `PATH`).

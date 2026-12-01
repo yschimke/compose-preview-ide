@@ -8,6 +8,9 @@ pluginManagement {
 
 rootProject.name = "compose-preview-ide"
 
+// Compose Preview Simulator ships as its own plugin; it has no UI Builder or Compose dependency.
+include(":simulator")
+
 // The frontend host is a pinned source dependency, not a published Maven library. An explicit
 // local override supports coordinated edits; normal CI and releases use the recorded commit.
 val uiBuilderDirectory =
