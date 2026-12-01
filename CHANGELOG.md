@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/yschimke/compose-preview-ide/compare/v1.2.0...v1.3.0) (2026-12-01)
+
+
+### Features
+
+* split simulator plugin and publish both to JetBrains Marketplace ([#37](https://github.com/yschimke/compose-preview-ide/issues/37)) ([0894d0a](https://github.com/yschimke/compose-preview-ide/commit/0894d0a4f4523f7d203db73c70f82d378e05c663))
+
+
+### Bug Fixes
+
+* install the simulator plugin in the installed-IDE smoke test ([#43](https://github.com/yschimke/compose-preview-ide/issues/43)) ([b1bb45d](https://github.com/yschimke/compose-preview-ide/commit/b1bb45d787672ef7b5f882ffbc6ee30f55f75f8a))
+
 ## [1.2.0](https://github.com/yschimke/compose-preview-ide/compare/v1.1.0...v1.2.0) (2026-11-28)
 
 
