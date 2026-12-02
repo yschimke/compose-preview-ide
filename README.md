@@ -1,7 +1,8 @@
 # Compose Preview IDE
 
-**All Compose Preview tools:** <https://preview.coo.ee/start/> · **UI Builder:**
-<https://ui.coo.ee/start> · **Android Simulator:** <https://preview.coo.ee/simulator/>
+**Guide:** <https://preview.coo.ee/start/ide/intellij/> · **All Compose Preview tools:**
+<https://preview.coo.ee/start/> · **UI Builder:** <https://ui.coo.ee/start> ·
+**Android Simulator:** <https://preview.coo.ee/simulator/>
 
 IntelliJ Platform integration for Compose Preview and Compose UI Builder, extracted from
 [compose-ui-builder](https://github.com/yschimke/compose-ui-builder) at
