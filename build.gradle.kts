@@ -45,6 +45,47 @@ repositories {
   intellijPlatform { defaultRepositories() }
 }
 
+// Align every transitive Compose / Material 3 / Wear CMP artifact packaged into the plugin ZIP
+// with the IntelliJ Platform 262 bundled Compose 1.12 runtime (same versions set in
+// settings.gradle.kts). Without this, transitive dependencies declared by included
+// compose-ui-builder
+// modules pull Material 3 1.13.0 and Wear CMP cmp03 (compiled against Compose 1.13's renamed
+// *_nonAndroidKt classes and new Lazy/Pager/LaunchedEffect overloads), which fail at runtime in
+// IntelliJ 2026.2.3 and Android Studio Rabbit.
+val ideComposeVersion = libs.versions.compose.multiplatform.get()
+val ideMaterial3Version = libs.versions.material3.compose.get()
+val ideWearCmpVersion = libs.versions.wearcmp.port.get()
+val ideComposeGroups =
+  setOf(
+    "org.jetbrains.compose.animation",
+    "org.jetbrains.compose.components",
+    "org.jetbrains.compose.desktop",
+    "org.jetbrains.compose.foundation",
+    "org.jetbrains.compose.runtime",
+    "org.jetbrains.compose.ui",
+  )
+
+configurations.configureEach {
+  resolutionStrategy.eachDependency {
+    when {
+      requested.group in ideComposeGroups ||
+        (requested.group == "org.jetbrains.compose.material" &&
+          !requested.name.startsWith("material-icons")) -> {
+        useVersion(ideComposeVersion)
+        because("Match target IntelliJ Platform 262 bundled Compose 1.12 runtime")
+      }
+      requested.group == "org.jetbrains.compose.material3" -> {
+        useVersion(ideMaterial3Version)
+        because("Match target IntelliJ Platform 262 bundled Compose 1.12 runtime")
+      }
+      requested.group == "ee.schimke.wearcmp" -> {
+        useVersion(ideWearCmpVersion)
+        because("Match target IntelliJ Platform 262 bundled Compose 1.12 runtime")
+      }
+    }
+  }
+}
+
 dependencies {
   implementation("ee.schimke.composeai:compose-preview-ui-builder-host-jvm:source") {
     // Jewel and the IDE own these classes. Shipping the desktop host's copies creates two Compose
@@ -224,10 +265,29 @@ tasks.named<ProcessResources>("processResources") {
   from(extractPluginSchemas.flatMap { it.outputDirectory })
 }
 
-// `check` must validate the installed archive's descriptor, not only compile against bundled IDE
-// modules. That catches a misspelled or unavailable runtime module before a release ZIP is
-// uploaded.
-tasks.named("check") { dependsOn("verifyPluginStructure") }
+// `check` must validate the installed archive's descriptor and Compose/Skiko bytecode ABI against
+// the target IDE runtime, not only compile against bundled IDE modules. That catches a misspelled
+// runtime module or a Compose runtime ABI bump before a release ZIP is uploaded or merged.
+val verifyPluginComposeAbi =
+  tasks.register<Exec>("verifyPluginComposeAbi") {
+    group = "verification"
+    description =
+      "Checks that every Compose/Skiko symbol referenced by the built plugin ZIP exists in the target IDE's bundled runtime jars."
+    dependsOn(tasks.named("buildPlugin"))
+    val archive = tasks.named<Zip>("buildPlugin").flatMap { it.archiveFile }
+    val script = layout.projectDirectory.file("scripts/check-compose-abi.py")
+    val ideLibDir = intellijPlatform.platformPath.resolve("lib").toFile()
+    inputs.file(archive)
+    inputs.file(script)
+    commandLine(
+      "python3",
+      script.asFile.absolutePath,
+      archive.get().asFile.absolutePath,
+      ideLibDir.absolutePath,
+    )
+  }
+
+tasks.named("check") { dependsOn("verifyPluginStructure", verifyPluginComposeAbi) }
 
 // Script formatting must not traverse the separately owned pinned source checkout.
 tasks.withType<com.ncorti.ktfmt.gradle.tasks.KtfmtBaseTask>().configureEach {
