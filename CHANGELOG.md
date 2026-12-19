@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/yschimke/compose-preview-ide/compare/v1.3.0...v1.4.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* align Compose ABI to IntelliJ Platform 262 runtime and enforce ABI check ([#87](https://github.com/yschimke/compose-preview-ide/issues/87)) ([62d434e](https://github.com/yschimke/compose-preview-ide/commit/62d434ed7e1b5bb74ad6691623fac12bb57d5c75))
+
 ## [1.3.0](https://github.com/yschimke/compose-preview-ide/compare/v1.2.0...v1.3.0) (2026-12-01)
 
 
