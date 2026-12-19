@@ -7,7 +7,10 @@ modules compile against a newer Compose ABI than the target IDE bundles, `buildP
 still pass while the installed IDE crashes with `NoSuchMethodError` or `NoClassDefFoundError`.
 """
 import io
+import re
+import shutil
 import struct
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -26,8 +29,8 @@ IDE_COMPOSE_JARS = (
     "intellij.libraries.skiko.jar",
 )
 
+# Inherited java.lang.Object methods (constructors are NOT inherited and must never be listed here).
 OBJECT_METHODS = {
-    ("<init>", "()V"),
     ("toString", "()Ljava/lang/String;"),
     ("hashCode", "()I"),
     ("equals", "(Ljava/lang/Object;)Z"),
@@ -39,6 +42,84 @@ OBJECT_METHODS = {
     ("wait", "(J)V"),
     ("wait", "(JI)V"),
 }
+
+
+def strip_generics(text: str) -> str:
+    out = []
+    depth = 0
+    for ch in text:
+        if ch == "<":
+            depth += 1
+        elif ch == ">":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            out.append(ch)
+    return "".join(out)
+
+
+def parse_javap(internal_name: str, javap_bin: str):
+    """Resolve a JDK/platform class via `javap -p -s` into (super, ifaces, fields, methods)."""
+    dot_name = internal_name.replace("/", ".")
+    proc = subprocess.run(
+        [javap_bin, "-p", "-s", dot_name],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    lines = proc.stdout.splitlines()
+    sup = None
+    ifaces = []
+    fields = set()
+    methods = set()
+    header_done = False
+    prev_decl = ""
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if not header_done:
+            if stripped.endswith("{"):
+                header_done = True
+                hdr = strip_generics(stripped[:-1]).strip()
+                m_ext = re.search(r"\bextends\s+(.+?)(?:\s+implements\s+|$)", hdr)
+                m_imp = re.search(r"\bimplements\s+(.+)$", hdr)
+                if " interface " in f" {hdr} ":
+                    if m_ext:
+                        for item in m_ext.group(1).split(","):
+                            t = item.strip().replace(".", "/")
+                            if t:
+                                ifaces.append(t)
+                else:
+                    if m_ext:
+                        sup = m_ext.group(1).strip().replace(".", "/")
+                    if m_imp:
+                        for item in m_imp.group(1).split(","):
+                            t = item.strip().replace(".", "/")
+                            if t:
+                                ifaces.append(t)
+            continue
+        if stripped == "}":
+            break
+        if stripped.startswith("descriptor:"):
+            desc = stripped.split("descriptor:", 1)[1].strip()
+            if desc.startswith("("):
+                if prev_decl == "static {}":
+                    methods.add(("<clinit>", desc))
+                else:
+                    before_paren = prev_decl.split("(", 1)[0].strip()
+                    token = before_paren.split()[-1]
+                    if token == dot_name or token == dot_name.split(".")[-1]:
+                        methods.add(("<init>", desc))
+                    else:
+                        methods.add((token, desc))
+            else:
+                token = prev_decl.rstrip(";").split()[-1]
+                fields.add((token, desc))
+        else:
+            prev_decl = stripped
+    return (sup, ifaces, fields, methods)
 
 
 def parse_class(data: bytes):
@@ -150,6 +231,19 @@ def main() -> int:
         assert jar_path.is_file(), f"Missing IDE bundled Compose/Skiko jar: {jar_path}"
 
     classes = {}
+    # Load IDE runtime jars first so parent-first platform classes always take precedence.
+    for jar_path in ide_jars:
+        with zipfile.ZipFile(jar_path) as jar:
+            for cname in jar.namelist():
+                if (
+                    not cname.endswith(".class")
+                    or cname == "module-info.class"
+                    or "META-INF/versions/" in cname
+                ):
+                    continue
+                name, sup, ifaces, fields, methods, _ = parse_class(jar.read(cname))
+                classes[name] = (sup, ifaces, fields, methods)
+
     plugin_entries = []
     with zipfile.ZipFile(plugin_zip) as zf:
         for entry in zf.namelist():
@@ -167,23 +261,55 @@ def main() -> int:
                     ):
                         continue
                     name, sup, ifaces, fields, methods, refs = parse_class(jar.read(cname))
-                    classes[name] = (sup, ifaces, fields, methods)
+                    if name not in classes:
+                        classes[name] = (sup, ifaces, fields, methods)
                     plugin_entries.append((jname, name, refs))
 
-    for jar_path in ide_jars:
-        with zipfile.ZipFile(jar_path) as jar:
-            for cname in jar.namelist():
-                if (
-                    not cname.endswith(".class")
-                    or cname == "module-info.class"
-                    or "META-INF/versions/" in cname
-                ):
+    ide_jar_index = None
+    unresolved_external = set()
+    jbr_javap = ide_lib.parent / "jbr" / "bin" / "javap"
+    javap_bin = str(jbr_javap) if jbr_javap.is_file() else (shutil.which("javap") or "javap")
+
+    def resolve_class(cls: str):
+        nonlocal ide_jar_index
+        info = classes.get(cls)
+        if info is not None:
+            return info
+        if cls in unresolved_external:
+            return None
+        if ide_jar_index is None:
+            ide_jar_index = {}
+            for jar_path in sorted(ide_lib.glob("*.jar")):
+                try:
+                    with zipfile.ZipFile(jar_path) as jar:
+                        for cname in jar.namelist():
+                            if (
+                                cname.endswith(".class")
+                                and cname != "module-info.class"
+                                and "META-INF/versions/" not in cname
+                            ):
+                                ide_jar_index.setdefault(cname[:-6], jar_path)
+                except zipfile.BadZipFile:
                     continue
-                name, sup, ifaces, fields, methods, _ = parse_class(jar.read(cname))
-                if name not in classes:
-                    classes[name] = (sup, ifaces, fields, methods)
+        jar_path = ide_jar_index.get(cls)
+        if jar_path is not None:
+            with zipfile.ZipFile(jar_path) as jar:
+                _name, sup, ifaces, fields, methods, _ = parse_class(jar.read(f"{cls}.class"))
+                info = (sup, ifaces, fields, methods)
+                classes[cls] = info
+                return info
+        info = parse_javap(cls, javap_bin)
+        if info is not None:
+            classes[cls] = info
+            return info
+        unresolved_external.add(cls)
+        return None
 
     def has_member(cls: str, kind: int, member: tuple[str, str]) -> bool:
+        # Constructors are never inherited; validate strictly against the referenced class.
+        if kind in (10, 11) and member[0] == "<init>":
+            info = classes.get(cls)
+            return info is not None and member in info[3]
         if kind in (10, 11) and member in OBJECT_METHODS:
             return True
         seen = set()
@@ -193,10 +319,8 @@ def main() -> int:
             if not cur or cur in seen or cur == "java/lang/Object":
                 continue
             seen.add(cur)
-            info = classes.get(cur)
+            info = resolve_class(cur)
             if not info:
-                if not cur.startswith(PLATFORM_PREFIXES):
-                    return True
                 continue
             sup, ifaces, fields, methods = info
             if kind == 9 and member in fields:
