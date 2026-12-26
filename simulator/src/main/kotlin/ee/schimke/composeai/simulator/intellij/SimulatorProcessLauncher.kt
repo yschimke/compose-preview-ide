@@ -202,6 +202,8 @@ private constructor(
               }
               val exitCode = runCatching { process.waitFor() }.getOrDefault(-1)
               if (!ready.isDone) {
+                // The process has exited, but its last stderr lines may still be on their way.
+                runCatching { stderrThread.join(1_000) }
                 val tail =
                   synchronized(recentStderr) { recentStderr.takeLast(10).joinToString("\n") }
                 ready.completeExceptionally(
