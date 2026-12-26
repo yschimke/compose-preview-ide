@@ -1,10 +1,10 @@
 package ee.schimke.composeai.simulator.intellij
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -12,10 +12,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class SimulatorProcessLauncherTest {
-
-  @Test
-  fun parsesDeviceHostReadyEvent() {
+val SimulatorProcessLauncherTest by testSuite {
+  test("parses device host ready event") {
     val line =
       """{"event":"device","serial":"emulator-5554","adbPort":5555,"consolePort":5554,"grpcPort":8554,"avd":"Compose_Simulator_Phone_API_35","formFactor":"phone"}"""
     val parsed = SimulatorDeviceEvents.parseDeviceEvent(line)
@@ -28,16 +26,14 @@ class SimulatorProcessLauncherTest {
     assertEquals("phone", parsed.formFactor)
   }
 
-  @Test
-  fun ignoresNonDeviceLinesAndOtherEvents() {
+  test("ignores non device lines and other events") {
     assertNull(SimulatorDeviceEvents.parseDeviceEvent(""))
     assertNull(SimulatorDeviceEvents.parseDeviceEvent("not json"))
     assertNull(SimulatorDeviceEvents.parseDeviceEvent("""{"event":"ready","info":{}}"""))
     assertNull(SimulatorDeviceEvents.parseDeviceEvent("""{"event":"device","serial":""}"""))
   }
 
-  @Test
-  fun buildsPhoneAndWearLaunchCommands() {
+  test("builds phone and wear launch commands") {
     assertEquals(
       listOf("compose-preview", "android-simulator", "--adb", "--control", "stdio"),
       SimulatorDeviceEvents.buildLaunchCommand("", SimulatorProfile.PHONE),
@@ -62,8 +58,7 @@ class SimulatorProcessLauncherTest {
     )
   }
 
-  @Test
-  fun startsProcessWaitsForDeviceEventAndStopsWhenStdinCloses() {
+  test("starts process waits for device event and stops when stdin closes") {
     val dir = Files.createTempDirectory("sim-proc-test").toFile()
     val script = File(dir, "fake-sim.sh")
     script.writeText(
@@ -95,8 +90,7 @@ class SimulatorProcessLauncherTest {
     dir.deleteRecursively()
   }
 
-  @Test
-  fun failsFastWhenProcessExitsWithoutDeviceEvent() {
+  test("fails fast when process exits without device event") {
     val dir = Files.createTempDirectory("sim-proc-fail").toFile()
     val script = File(dir, "fail-sim.sh")
     script.writeText(
@@ -120,8 +114,7 @@ class SimulatorProcessLauncherTest {
     dir.deleteRecursively()
   }
 
-  @Test
-  fun stopAllCancelsInFlightLaunchAndStopsReadySimulator() {
+  test("stop all cancels in flight launch and stops ready simulator") {
     val dir = Files.createTempDirectory("sim-stop-all").toFile()
     val phoneScript = File(dir, "phone-sim.sh")
     phoneScript.writeText(

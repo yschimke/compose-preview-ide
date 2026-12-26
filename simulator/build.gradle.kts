@@ -6,6 +6,7 @@ plugins {
   id("com.ncorti.ktfmt.gradle")
   id("org.jetbrains.kotlin.jvm")
   id("org.jetbrains.intellij.platform")
+  id("de.infix.testBalloon")
 }
 
 ktfmt { googleStyle() }
@@ -21,7 +22,9 @@ repositories {
 }
 
 dependencies {
+  testImplementation(platform(libs.junit.bom))
   testImplementation(kotlin("test"))
+  testImplementation(libs.testballoon.framework.core)
 
   intellijPlatform {
     intellijIdea("2026.2.3")

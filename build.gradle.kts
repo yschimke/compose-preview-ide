@@ -6,6 +6,7 @@ plugins {
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.intellij.platform)
+  alias(libs.plugins.testballoon)
 }
 
 ktfmt { googleStyle() }
@@ -111,7 +112,9 @@ dependencies {
     exclude(group = "org.jetbrains.compose.runtime")
     exclude(group = "org.jetbrains.compose.ui")
   }
+  testImplementation(platform(libs.junit.bom))
   testImplementation(kotlin("test"))
+  testImplementation(libs.testballoon.framework.core)
   // The Compose compiler plugin runs on every source set and refuses one without the runtime.
   testCompileOnly(
     "org.jetbrains.compose.runtime:runtime:${libs.versions.compose.multiplatform.get()}",

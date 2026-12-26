@@ -5,6 +5,9 @@ Read README.md before changing the build or release boundary.
 - Use `agent/...` branches and Conventional Commits. Open a PR; never auto-merge.
 - Commits use the human identity Yuri Schimke <yuri@schimke.ee>, with no AI authorship trailers.
 - Run `./gradlew ktfmtFormat` before committing Kotlin changes, then `./gradlew check buildPlugin`.
+- Write unit tests as TestBalloon suites (`val FooTest by testSuite { … }`), asserting with `kotlin.test`.
+  The version comes from compose-ui-builder's catalog. `integrationTest` stays on Jupiter. A `--tests`
+  filter needs a wildcard on both sides, `'*FooTest*'`.
 - Fetch main and check that the branch/PR has not merged immediately before every push.
 - The editor and JVM host stay in compose-ui-builder. Do not copy their source into this repository.
 - Keep the plugin ID and Compose/Skiko exclusions stable. The IDE supplies those runtime classes.
